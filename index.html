@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Solleva Correttamente</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            width: 800px;
+            height: 550px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            padding: 16px 24px 12px 24px;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        /* Schermata introduttiva */
+        #intro-screen {
+            position: absolute;
+            inset: 0;
+            background: white;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 14px;
+            padding: 32px 40px;
+            text-align: center;
+            z-index: 999;
+        }
+        .intro-icon { font-size: 48px; line-height: 1; }
+        .intro-title { font-size: 20px; font-weight: bold; color: #2c3e50; line-height: 1.3em; }
+        .intro-desc { font-size: 13px; color: #34495e; line-height: 1.6em; max-width: 560px; }
+        .intro-rules {
+            background: #f0f3ff;
+            border-left: 4px solid #667eea;
+            border-radius: 6px;
+            padding: 12px 16px;
+            font-size: 12px;
+            color: #34495e;
+            line-height: 1.7em;
+            text-align: left;
+            max-width: 560px;
+            width: 100%;
+        }
+        .btn-start {
+            margin-top: 6px;
+            padding: 11px 36px;
+            font-size: 14px;
+            font-weight: bold;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            background: #667eea;
+            color: white;
+            transition: background 0.2s;
+        }
+        .btn-start:hover { background: #5568d3; }
+
+        .header {
+            text-align: center;
+            margin-bottom: 8px;
+        }
+
+        h1 {
+            font-size: 18px;
+            color: #2c3e50;
+            margin-bottom: 2px;
+            line-height: 1.2em;
+        }
+
+        .subtitle {
+            font-size: 12px;
+            color: #7f8c8d;
+            line-height: 1.2em;
+        }
+
+        /* Layout principale: colonna sinistra (da ordinare) + colonna destra (sequenza) */
+        .game-area {
+            display: flex;
+            gap: 16px;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .col-label {
+            font-size: 12px;
+            font-weight: bold;
+            color: #7f8c8d;
+            margin-bottom: 6px;
+            line-height: 1.2em;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        /* Colonna sinistra - carte da trascinare */
+        .source-col {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .source-list {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            flex: 1;
+        }
+
+        /* Colonna destra - slot numerati */
+        .target-col {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .slots-list {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            flex: 1;
+        }
+
+        /* Carte trascinabili */
+        .card {
+            background: #f0f3ff;
+            border: 2px solid #c5cae9;
+            border-radius: 6px;
+            padding: 8px 12px;
+            font-size: 12px;
+            line-height: 1.2em;
+            color: #2c3e50;
+            cursor: grab;
+            transition: all 0.2s;
+            user-select: none;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .card:hover { border-color: #667eea; background: #e8eaf6; }
+        .card.dragging { opacity: 0.4; cursor: grabbing; }
+        .card.correct { border-color: #27ae60; background: #d4edda; color: #155724; cursor: default; }
+        .card.wrong   { border-color: #e74c3c; background: #f8d7da; color: #721c24; }
+        .card.placed  { opacity: 0.3; pointer-events: none; }
+
+        .card-icon { font-size: 16px; flex-shrink: 0; }
+
+        /* Slot target */
+        .slot {
+            border: 2px dashed #c5cae9;
+            border-radius: 6px;
+            padding: 6px 10px;
+            font-size: 12px;
+            line-height: 1.2em;
+            color: #aaa;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-height: 38px;
+            transition: all 0.2s;
+        }
+
+        .slot.drag-over { border-color: #667eea; background: #f0f3ff; }
+        .slot.filled    { border-style: solid; color: #2c3e50; }
+        .slot.correct   { border-color: #27ae60; background: #d4edda; color: #155724; }
+        .slot.wrong     { border-color: #e74c3c; background: #f8d7da; color: #721c24; }
+
+        .slot-number {
+            font-weight: bold;
+            color: #667eea;
+            font-size: 14px;
+            flex-shrink: 0;
+            width: 18px;
+            text-align: center;
+        }
+
+        .slot.correct .slot-number, .slot.wrong .slot-number { color: inherit; }
+
+        /* Pulsante verifica */
+        .btn-row {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            margin-top: 10px;
+        }
+
+        .btn {
+            padding: 9px 28px;
+            font-size: 12px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+            line-height: 1.2em;
+        }
+
+        .btn-primary { background: #667eea; color: white; }
+        .btn-primary:hover { background: #5568d3; }
+        .btn-primary:disabled { background: #ccc; cursor: not-allowed; }
+        .btn-secondary { background: #ecf0f1; color: #555; }
+        .btn-secondary:hover { background: #dde1e4; }
+
+        /* Feedback globale */
+        .global-feedback {
+            display: none;
+            font-size: 12px;
+            line-height: 1.2em;
+            text-align: center;
+            padding: 7px 14px;
+            border-radius: 6px;
+            margin-top: 8px;
+        }
+
+        .global-feedback.show  { display: block; }
+        .global-feedback.ok    { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .global-feedback.error { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+
+        /* Schermata risultati */
+        .results {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            flex: 1;
+            text-align: center;
+            gap: 10px;
+        }
+
+        .results.show { display: flex; }
+
+        .score-big {
+            font-size: 48px;
+            font-weight: bold;
+            color: #667eea;
+            line-height: 1.2em;
+        }
+
+        .results-title {
+            font-size: 18px;
+            font-weight: bold;
+            color: #2c3e50;
+            line-height: 1.2em;
+        }
+
+        .results-msg {
+            font-size: 12px;
+            color: #34495e;
+            line-height: 1.2em;
+            max-width: 500px;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+
+    <!-- Schermata introduttiva -->
+    <div id="intro-screen">
+        <div class="intro-icon">📦</div>
+        <div class="intro-title">Solleva Correttamente</div>
+        <div class="intro-desc">
+            Sollevare un carico nel modo sbagliato è una delle cause più comuni di infortunio al bar: mal di schiena, strappi muscolari e ernie non arrivano per caso, ma da gesti ripetuti in modo scorretto.
+        </div>
+        <div class="intro-rules">
+            <strong>Come funziona:</strong><br>
+            🃏 Troverai 8 passaggi per sollevare una cassa in sicurezza, in ordine sparso<br>
+            🖱️ Trascina ogni passaggio nello slot corretto sulla destra<br>
+            ✅ Quando hai sistemato tutti i passaggi, premi <strong>Verifica</strong><br>
+            🎯 Obiettivo: ricostruire la sequenza corretta dall'inizio alla fine
+        </div>
+        <button class="btn-start" onclick="startGame()">Inizia l'esercizio →</button>
+    </div>
+
+    <div class="header">
+        <h1>📦 Solleva Correttamente</h1>
+        <div class="subtitle">Trascina i passaggi nell'ordine corretto per sollevare una cassa di bottiglie in sicurezza</div>
+    </div>
+
+    <div class="game-area" id="game-area">
+        <!-- Colonna sinistra: carte da trascinare -->
+        <div class="source-col">
+            <div class="col-label">Passaggi (in ordine casuale)</div>
+            <div class="source-list" id="source-list"></div>
+        </div>
+
+        <!-- Colonna destra: slot numerati -->
+        <div class="target-col">
+            <div class="col-label">Sequenza corretta</div>
+            <div class="slots-list" id="slots-list"></div>
+        </div>
+    </div>
+
+    <div class="global-feedback" id="global-feedback"></div>
+
+    <div class="btn-row" id="btn-row">
+        <button class="btn btn-primary" id="verify-btn" onclick="verify()" disabled>Verifica</button>
+        <button class="btn btn-secondary" id="reset-btn" onclick="resetGame()">Ricomincia</button>
+    </div>
+
+    <!-- Risultati finali -->
+    <div class="results" id="results">
+        <div class="results-title" id="results-title"></div>
+        <div class="score-big" id="final-score"></div>
+        <div class="results-msg" id="results-msg"></div>
+        <button class="btn btn-primary" onclick="location.reload()">Riprova</button>
+    </div>
+
+</div>
+
+<script>
+    function startGame() {
+        document.getElementById('intro-screen').style.display = 'none';
+    }
+
+    const steps = [
+        { id: 0, icon: '👀', text: 'Valuta il peso della cassa prima di sollevarla' },
+        { id: 1, icon: '🦶', text: 'Avvicinati alla cassa, piedi alla larghezza delle spalle' },
+        { id: 2, icon: '🦵', text: 'Piega le ginocchia mantenendo la schiena dritta' },
+        { id: 3, icon: '🤝', text: 'Afferra saldamente la cassa con entrambe le mani' },
+        { id: 4, icon: '💪', text: 'Spingendo con le gambe, alzati lentamente' },
+        { id: 5, icon: '📦', text: 'Tieni la cassa vicino al corpo durante il trasporto' },
+        { id: 6, icon: '👁️', text: 'Mantieni la schiena dritta e lo sguardo avanti' },
+        { id: 7, icon: '⬇️', text: 'Piega di nuovo le gambe per depositare la cassa' }
+    ];
+
+    // Stato: slotData[slotIndex] = stepId oppure null
+    let slotData = new Array(steps.length).fill(null);
+    let draggedId = null;
+    let verified = false;
+
+    function shuffle(arr) {
+        return [...arr].sort(() => Math.random() - 0.5);
+    }
+
+    function initGame() {
+        slotData = new Array(steps.length).fill(null);
+        verified = false;
+
+        const shuffled = shuffle(steps);
+
+        // Render carte sorgente
+        const sourceList = document.getElementById('source-list');
+        sourceList.innerHTML = '';
+        shuffled.forEach(step => {
+            const card = document.createElement('div');
+            card.className = 'card';
+            card.id = 'card-' + step.id;
+            card.draggable = true;
+            card.dataset.id = step.id;
+            card.innerHTML = `<span class="card-icon">${step.icon}</span><span>${step.text}</span>`;
+
+            // Drag events
+            card.addEventListener('dragstart', e => {
+                draggedId = step.id;
+                setTimeout(() => card.classList.add('dragging'), 0);
+            });
+            card.addEventListener('dragend', () => card.classList.remove('dragging'));
+
+            // Touch support
+            card.addEventListener('touchstart', touchStart, { passive: true });
+            card.addEventListener('touchmove', touchMove, { passive: false });
+            card.addEventListener('touchend', touchEnd);
+
+            sourceList.appendChild(card);
+        });
+
+        // Render slot target
+        const slotsList = document.getElementById('slots-list');
+        slotsList.innerHTML = '';
+        steps.forEach((_, i) => {
+            const slot = document.createElement('div');
+            slot.className = 'slot';
+            slot.id = 'slot-' + i;
+            slot.dataset.index = i;
+            slot.innerHTML = `<span class="slot-number">${i + 1}</span><span class="slot-text">Trascina qui il passaggio ${i + 1}</span>`;
+
+            slot.addEventListener('dragover', e => {
+                e.preventDefault();
+                slot.classList.add('drag-over');
+            });
+            slot.addEventListener('dragleave', () => slot.classList.remove('drag-over'));
+            slot.addEventListener('drop', e => {
+                e.preventDefault();
+                slot.classList.remove('drag-over');
+                dropOnSlot(i);
+            });
+
+            slotsList.appendChild(slot);
+        });
+
+        updateVerifyBtn();
+        document.getElementById('global-feedback').classList.remove('show');
+    }
+
+    function dropOnSlot(slotIndex) {
+        if (verified) return;
+        if (draggedId === null) return;
+
+        // Se lo slot è già occupato, riporta la carta precedente alla sorgente
+        if (slotData[slotIndex] !== null) {
+            const prevId = slotData[slotIndex];
+            const prevCard = document.getElementById('card-' + prevId);
+            if (prevCard) prevCard.classList.remove('placed');
+        }
+
+        // Se la carta era già in un altro slot, libera quello slot
+        slotData.forEach((val, idx) => {
+            if (val === draggedId) {
+                slotData[idx] = null;
+                renderSlot(idx);
+            }
+        });
+
+        slotData[slotIndex] = draggedId;
+        const card = document.getElementById('card-' + draggedId);
+        if (card) card.classList.add('placed');
+
+        renderSlot(slotIndex);
+        updateVerifyBtn();
+        draggedId = null;
+    }
+
+    function renderSlot(i) {
+        const slot = document.getElementById('slot-' + i);
+        const id = slotData[i];
+        if (id !== null) {
+            const step = steps[id];
+            slot.classList.add('filled');
+            slot.innerHTML = `<span class="slot-number">${i + 1}</span><span>${step.icon} ${step.text}</span>`;
+        } else {
+            slot.className = 'slot';
+            slot.innerHTML = `<span class="slot-number">${i + 1}</span><span class="slot-text">Trascina qui il passaggio ${i + 1}</span>`;
+        }
+    }
+
+    function updateVerifyBtn() {
+        const allFilled = slotData.every(v => v !== null);
+        document.getElementById('verify-btn').disabled = !allFilled;
+    }
+
+    function verify() {
+        if (verified) return;
+        verified = true;
+
+        let correct = 0;
+        slotData.forEach((id, i) => {
+            const slot = document.getElementById('slot-' + i);
+            if (id === steps[i].id) {
+                slot.classList.add('correct');
+                correct++;
+            } else {
+                slot.classList.add('wrong');
+            }
+        });
+
+        const fb = document.getElementById('global-feedback');
+        if (correct === steps.length) {
+            fb.textContent = '🎉 Perfetto! Hai rispettato la sequenza corretta. La schiena ti ringrazierà!';
+            fb.className = 'global-feedback show ok';
+            setTimeout(showResults, 1500);
+        } else {
+            fb.textContent = `❌ ${correct}/8 passaggi corretti. Gli slot in rosso sono sbagliati. Riprova per imparare la sequenza!`;
+            fb.className = 'global-feedback show error';
+            document.getElementById('verify-btn').disabled = true;
+        }
+    }
+
+    function resetGame() {
+        // Mostra di nuovo il gioco se nascosto
+        document.getElementById('game-area').style.display = 'flex';
+        document.getElementById('btn-row').style.display = 'flex';
+        document.getElementById('results').classList.remove('show');
+        initGame();
+    }
+
+    function showResults() {
+        document.getElementById('game-area').style.display = 'none';
+        document.getElementById('btn-row').style.display = 'none';
+        document.getElementById('global-feedback').classList.remove('show');
+
+        const resultsDiv = document.getElementById('results');
+        resultsDiv.classList.add('show');
+        document.getElementById('results-title').textContent = '🎉 Sequenza completata!';
+        document.getElementById('final-score').textContent = '8/8';
+        document.getElementById('results-msg').textContent =
+            'Ottimo! Conosci la procedura corretta per sollevare carichi in sicurezza. Ricorda: gambe che lavorano, schiena che riposa!';
+    }
+
+    // ── Touch support ──────────────────────────────────────────
+    let touchCard = null;
+    let touchClone = null;
+
+    function touchStart(e) {
+        touchCard = e.currentTarget;
+        draggedId = parseInt(touchCard.dataset.id);
+        const rect = touchCard.getBoundingClientRect();
+        touchClone = touchCard.cloneNode(true);
+        touchClone.style.cssText = `position:fixed;width:${rect.width}px;opacity:0.8;pointer-events:none;z-index:9999;left:${rect.left}px;top:${rect.top}px;`;
+        document.body.appendChild(touchClone);
+    }
+
+    function touchMove(e) {
+        e.preventDefault();
+        const t = e.touches[0];
+        if (touchClone) {
+            touchClone.style.left = (t.clientX - 60) + 'px';
+            touchClone.style.top  = (t.clientY - 20) + 'px';
+        }
+    }
+
+    function touchEnd(e) {
+        if (touchClone) { touchClone.remove(); touchClone = null; }
+        const t = e.changedTouches[0];
+        const el = document.elementFromPoint(t.clientX, t.clientY);
+        const slotEl = el ? el.closest('.slot') : null;
+        if (slotEl) dropOnSlot(parseInt(slotEl.dataset.index));
+        draggedId = null;
+    }
+
+    initGame();
+</script>
+</body>
+</html>
